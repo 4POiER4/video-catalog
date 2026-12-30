@@ -2,7 +2,7 @@ name: video-catalog
 services:
   web:
     build: .
-    image: video-catalog:1.1
+    image: video-catalog:1.2
     restart: unless-stopped
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8170}:8000"
@@ -32,3 +32,37 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  preview:
+    build:
+      context: .
+      dockerfile: preview.Dockerfile
+    image: video-catalog-preview:1.2
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    # No ports, no network, no access to the database or credentials.
+    network_mode: none
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - type: bind
+        source: "${VIDEO_DATA_DIR:-./data}/documents"
+        target: /documents
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${VIDEO_DATA_DIR:-./data}/previews"
+        target: /previews
+        bind:
+          create_host_path: false

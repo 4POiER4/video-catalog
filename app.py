@@ -9,9 +9,11 @@ from werkzeug.exceptions import RequestEntityTooLarge
 DATA = Path(os.environ.get("DATA_DIR", "./data")).resolve()
 MEDIA = DATA / "media"
 DOCUMENTS = DATA / "documents"
+PREVIEWS = DATA / "previews"
 DATA.mkdir(parents=True, exist_ok=True)
 MEDIA.mkdir(exist_ok=True)
 DOCUMENTS.mkdir(exist_ok=True)
+PREVIEWS.mkdir(exist_ok=True)
 (DATA / "tmp").mkdir(exist_ok=True)
 DB = DATA / "catalog.sqlite3"
 MAX_VIDEO = int(float(os.getenv("MAX_VIDEO_GB", "2")) * 1024**3)
@@ -186,6 +188,53 @@ def download_document(id,doc_id):
     response.headers["Cache-Control"]="no-store"
     return response
 
+def clear_preview(filename):
+    for suffix in (".pdf",".request",".failed",".part"):
+        (PREVIEWS/(filename+suffix)).unlink(missing_ok=True)
+
+@app.get("/video/<int:id>/documents/<doc_id>/preview")
+def preview_document(id,doc_id):
+    row=db().execute("SELECT * FROM documents WHERE video_id=? AND id=?",(id,doc_id)).fetchone()
+    if not row: abort(404)
+    filename=row["filename"]
+    original=DOCUMENTS/filename
+    if not original.is_file(): abort(404)
+    ext=Path(filename).suffix.lower()
+    if ext==".pdf":
+        response=send_from_directory(DOCUMENTS,filename,mimetype="application/pdf",
+            as_attachment=False,download_name=row["original_name"],conditional=True,max_age=0)
+        response.headers["Cache-Control"]="no-store"
+        return response
+    if ext in {".txt",".csv"}:
+        with original.open("rb") as f: content=f.read(1024**2+1)
+        truncated=len(content)>1024**2
+        content=content[:1024**2]
+        try: decoded=content.decode("utf-16" if content.startswith((bytes.fromhex("fffe"),bytes.fromhex("feff"))) else "utf-8-sig")
+        except UnicodeDecodeError: decoded=content.decode("cp1251",errors="replace")
+        return render_template("document_preview.html",document=row,text=decoded,truncated=truncated,state="text")
+    pdf=PREVIEWS/(filename+".pdf")
+    if pdf.is_file():
+        response=send_from_directory(PREVIEWS,pdf.name,mimetype="application/pdf",as_attachment=False,
+            download_name=Path(row["original_name"]).stem+".pdf",conditional=True,max_age=0)
+        response.headers["Cache-Control"]="no-store"
+        return response
+    failed=PREVIEWS/(filename+".failed")
+    job=PREVIEWS/(filename+".request")
+    try:
+        # A failed render can be retried after a short cooldown; repeated clicks do not create extra jobs.
+        if failed.exists() and time.time()-failed.stat().st_mtime<300:
+            return render_template("document_preview.html",document=row,state="failed")
+        failed.unlink(missing_ok=True)
+        try:
+            fd=os.open(job,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+        except FileExistsError: pass
+        if time.time()-job.stat().st_mtime>240:
+            return render_template("document_preview.html",document=row,state="waiting")
+    except FileNotFoundError:
+        # The worker may finish between the existence check and stat; pick up the result on refresh.
+        pass
+    return render_template("document_preview.html",document=row,state="pending")
+
 attempts=defaultdict(deque); attempt_lock=threading.Lock()
 @app.route("/admin/login",methods=["GET","POST"])
 def login():
@@ -335,6 +384,7 @@ def delete_document(id,doc_id):
         if not row: abort(404)
         c.execute("DELETE FROM documents WHERE video_id=? AND id=?",(id,doc_id))
     (DOCUMENTS/row["filename"]).unlink(missing_ok=True)
+    clear_preview(row["filename"])
     flash("Документ удалён.","success")
     return redirect(url_for("admin",_anchor=f"v{id}"))
 
@@ -357,6 +407,7 @@ def delete(id):
     (MEDIA/row["filename"]).unlink(missing_ok=True)
     for doc in docs:
         (DOCUMENTS/doc["filename"]).unlink(missing_ok=True)
+        clear_preview(doc["filename"])
     flash("Видео удалено.","success");return redirect(url_for("admin"))
 def ordered(c): return [r[0] for r in c.execute("SELECT id FROM videos ORDER BY position,id")]
 def set_order(c,ids):

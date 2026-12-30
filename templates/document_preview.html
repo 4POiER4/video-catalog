@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>{{document.original_name}} · Просмотр</title><link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">{% if state == 'pending' %}<meta http-equiv="refresh" content="3">{% endif %}</head><body>
+<main class="shell document-page"><a class="muted" href="{{url_for('catalog')}}">← К каталогу</a><section class="panel"><div class="eyebrow">МАТЕРИАЛЫ К УРОКУ</div><h1>{{document.original_name}}</h1>
+{% if state == 'pending' %}<p>Подготавливаем просмотр документа. Страница обновится автоматически.</p><p class="muted">Первое открытие может занять до нескольких минут.</p>
+{% elif state == 'waiting' %}<p>Документ ещё обрабатывается. Обновите страницу позднее или скачайте оригинал.</p>
+{% elif state == 'failed' %}<p>Не удалось подготовить просмотр этого документа. Скачайте оригинал или попробуйте открыть через несколько минут.</p>
+{% elif state == 'text' %}{% if truncated %}<p class="muted">Показана первая часть документа. Для полного текста скачайте оригинал.</p>{% endif %}<pre class="document-text">{{text}}</pre>{% endif %}
+<a class="primary" href="{{url_for('download_document',id=document.video_id,doc_id=document.id)}}" download>Скачать оригинал ↓</a>
+</section></main></body></html>
