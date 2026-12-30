@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero"><div class="eyebrow"><span class="dot"></span> УЧЕБНЫЕ МАТЕРИАЛЫ</div><h1>Платформа для обучения работе с электронным документооборотом</h1><p>Видеоуроки и инструкции в одном месте. Ищите по названию, описанию или ключевым словам.</p>
+<form class="search" id="search-form" method="get" action="{{url_for('catalog')}}"><label for="q" class="sr-only">Поиск по учебным материалам</label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id="q" name="q" value="{{q}}" placeholder="Например, инструкция по настройке…" autocomplete="off" maxlength="180"><button type="submit" class="primary">Найти</button></form><div class="search-hint">Поиск учитывает близкие слова, окончания и некоторые опечатки.</div>
+</section>
+<section id="results" aria-live="polite">{% include 'results.html' %}</section>
+<dialog id="player"><div class="player-head"><div><div class="eyebrow">ПРОСМОТР</div><h2 id="player-title"></h2></div><button id="close-player" class="ghost close-player" type="button" aria-label="Закрыть">✕</button></div><video controls playsinline preload="metadata" id="player-video"></video><p id="player-desc"></p><div id="player-docs"></div><a id="open-video" class="muted" href="">Открыть файл отдельно</a></dialog>
+{% endblock %}

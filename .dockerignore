@@ -1,0 +1,6 @@
+.env
+.git
+data
+*.zip
+__pycache__
+tests
