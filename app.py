@@ -1,8 +1,9 @@
-import os, re, secrets, sqlite3, hmac, time, uuid, shutil, sys, difflib, threading, zipfile
+import os, re, secrets, sqlite3, hmac, time, uuid, shutil, sys, difflib, threading, zipfile, io
+import quick_preview
 from collections import defaultdict, deque
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from flask import Flask, abort, flash, g, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -192,8 +193,36 @@ def clear_preview(filename):
     for suffix in (".pdf",".request",".failed",".part"):
         (PREVIEWS/(filename+suffix)).unlink(missing_ok=True)
 
+def renderer_online():
+    try:return time.time()-(PREVIEWS/".worker-heartbeat").stat().st_mtime<150
+    except OSError:return False
+
 @app.get("/video/<int:id>/documents/<doc_id>/preview")
 def preview_document(id,doc_id):
+    row=db().execute("SELECT * FROM documents WHERE video_id=? AND id=?",(id,doc_id)).fetchone()
+    if not row:abort(404)
+    path=DOCUMENTS/row["filename"]
+    if not path.is_file():abort(404)
+    ext=path.suffix.lower()
+    if ext in quick_preview.QUICK_EXT:
+        try:blocks=quick_preview.extract(path,ext)
+        except quick_preview.PreviewError:
+            return render_template("document_preview.html",document=row,state="unsupported",full_available=renderer_online())
+        return render_template("document_preview.html",document=row,state="quick",blocks=blocks,full_available=renderer_online() or (PREVIEWS/(row["filename"]+".pdf")).is_file())
+    return full_document_preview(id,doc_id)
+
+@app.get("/video/<int:id>/documents/<doc_id>/preview-image")
+def preview_image(id,doc_id):
+    row=db().execute("SELECT filename FROM documents WHERE video_id=? AND id=?",(id,doc_id)).fetchone()
+    if not row:abort(404)
+    member=request.args.get("member","")
+    try:
+        data,mime=quick_preview.load_image(DOCUMENTS/row["filename"],member)
+    except (OSError,ValueError,RuntimeError,zipfile.BadZipFile,KeyError,NotImplementedError):abort(404)
+    return send_file(io.BytesIO(data),mimetype=mime,max_age=0)
+
+@app.get("/video/<int:id>/documents/<doc_id>/preview/full")
+def full_document_preview(id,doc_id):
     row=db().execute("SELECT * FROM documents WHERE video_id=? AND id=?",(id,doc_id)).fetchone()
     if not row: abort(404)
     filename=row["filename"]
@@ -218,6 +247,8 @@ def preview_document(id,doc_id):
             download_name=Path(row["original_name"]).stem+".pdf",conditional=True,max_age=0)
         response.headers["Cache-Control"]="no-store"
         return response
+    if not renderer_online():
+        return render_template("document_preview.html",document=row,state="offline")
     failed=PREVIEWS/(filename+".failed")
     job=PREVIEWS/(filename+".request")
     try:

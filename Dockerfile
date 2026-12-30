@@ -3,7 +3,7 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TMPDIR=/data/tmp
 COPY requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
-COPY app.py .
+COPY app.py quick_preview.py .
 COPY templates templates
 COPY static static
 USER 1000:1000

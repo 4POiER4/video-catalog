@@ -4,6 +4,10 @@
 {% if state == 'pending' %}<p>Подготавливаем просмотр документа. Страница обновится автоматически.</p><p class="muted">Первое открытие может занять до нескольких минут.</p>
 {% elif state == 'waiting' %}<p>Документ ещё обрабатывается. Обновите страницу позднее или скачайте оригинал.</p>
 {% elif state == 'failed' %}<p>Не удалось подготовить просмотр этого документа. Скачайте оригинал или попробуйте открыть через несколько минут.</p>
+{% elif state == 'offline' %}<p>Полный просмотр PDF недоступен: конвертер не запущен. Для современных офисных файлов доступен быстрый предпросмотр.</p>
+{% elif state == 'unsupported' %}<p>Не удалось быстро прочитать этот документ. Скачайте оригинал{% if full_available %} или воспользуйтесь полным просмотром{% endif %}.</p>
+{% elif state == 'quick' %}<p class="muted">Быстрый предпросмотр: текст, таблицы и встроенные изображения. Без точной вёрстки; для больших файлов видна только часть материала.</p><div class="office-quick" aria-label="Содержимое документа">{% for b in blocks %}{% if b.kind == 'heading' %}<h2>{{b.text}}</h2>{% elif b.kind == 'text' %}<p>{{b.text}}</p>{% elif b.kind == 'image' %}<img loading="lazy" src="{{url_for('preview_image',id=document.video_id,doc_id=document.id,member=b.member)}}" alt="Изображение из документа">{% elif b.kind == 'table' %}<div class="office-table"><table><tbody>{% for row in b.rows %}<tr>{% for cell in row %}<td>{{cell}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}{% else %}<p>В документе не найдено доступного для быстрого просмотра содержимого.</p>{% endfor %}</div>
 {% elif state == 'text' %}{% if truncated %}<p class="muted">Показана первая часть документа. Для полного текста скачайте оригинал.</p>{% endif %}<pre class="document-text">{{text}}</pre>{% endif %}
+{% if full_available %}<a class="secondary" href="{{url_for('full_document_preview',id=document.video_id,doc_id=document.id)}}">Полностью в PDF ↗</a>{% endif %}
 <a class="primary" href="{{url_for('download_document',id=document.video_id,doc_id=document.id)}}" download>Скачать оригинал ↓</a>
 </section></main></body></html>

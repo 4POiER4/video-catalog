@@ -23,6 +23,7 @@ assert "Просмотреть" in html and "Скачать" in html
 office=[]
 for d in docs:
     url=f"/video/{lesson}/documents/{d['id']}/preview"
+    if d["filename"].endswith((".docx",".xlsx",".pptx")):url+="/full"
     resp=public.get(url)
     assert resp.status_code==200
     if d["filename"].endswith(".pdf"):
@@ -40,7 +41,7 @@ while office and time.monotonic()<deadline:
         if resp.mimetype=="application/pdf":
             assert resp.data.startswith(b"%PDF-") and len(resp.data)>1000
             assert resp.headers["Content-Disposition"].startswith("inline")
-            original=public.get(url.removesuffix("/preview"))
+            original=public.get(url.removesuffix("/preview/full"))
             assert original.data==(fixtures/d["original_name"]).read_bytes()
             original.close()
             (mod.DATA/(d["original_name"]+".pdf")).write_bytes(resp.data)

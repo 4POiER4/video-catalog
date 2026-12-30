@@ -63,7 +63,9 @@ def process(job):
 
 if __name__ == "__main__":
     while True:
+        (CACHE / ".worker-heartbeat").touch()
         jobs = sorted(CACHE.glob("*.request"))
         for job in jobs:
+            (CACHE / ".worker-heartbeat").touch()
             process(job)
         time.sleep(2)
