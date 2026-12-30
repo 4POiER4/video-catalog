@@ -29,7 +29,11 @@ class Smoke(unittest.TestCase):
             self.assertEqual(resp.status_code,302)
         with mod.connect() as c:
             ids=mod.ordered(c);self.assertEqual(len(ids),10)
+        admin_html=admin.get("/admin").get_data(as_text=True)
+        self.assertRegex(admin_html, r'lesson-admin-actions.*?Удалить урок.*?</form></div><details>')
+        self.assertEqual(admin_html.count('class="delete-form"'),10)
         catalog=public.get("/").get_data(as_text=True)
+        self.assertNotIn("Удалить урок",catalog)
         self.assertLess(catalog.index('data-title="Ролик 1"'),catalog.index('data-title="Ролик 10"'))
         self.assertEqual(admin.post(f"/admin/video/{ids[-1]}/move",data={"csrf":token,"direction":"first"}).status_code,302)
         catalog=public.get("/").get_data(as_text=True)

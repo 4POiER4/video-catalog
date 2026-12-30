@@ -45,7 +45,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const upload=document.querySelector("#upload-form");
   if(upload)upload.addEventListener("submit",()=>{document.querySelector("#upload-button").disabled=true;document.querySelector("#upload-status").textContent="Загрузка… не закрывайте страницу.";});
-  document.querySelectorAll(".delete-form").forEach(f=>f.addEventListener("submit",e=>{if(!confirm("Удалить видео и все прикреплённые документы без возможности восстановления?"))e.preventDefault();}));
+  document.querySelectorAll(".delete-form").forEach(f=>f.addEventListener("submit",e=>{
+    if(!confirm("Удалить урок «"+f.dataset.title+"»?\nБудут удалены видео и прикреплённые документы ("+f.dataset.docCount+"). Восстановление невозможно.")){e.preventDefault();return;}
+    f.querySelector("button").disabled=true;
+  }));
   document.querySelectorAll(".delete-document-form").forEach(f=>f.addEventListener("submit",e=>{if(!confirm("Удалить этот документ?"))e.preventDefault();}));
   document.querySelectorAll(".attachment-upload").forEach(f=>f.addEventListener("submit",()=>{const b=f.querySelector("button");b.disabled=true;b.textContent="Загрузка…";}));
   if(location.hash.startsWith("#v")){const row=document.getElementById(location.hash.slice(1));if(row){const details=row.querySelector(".manage-docs");if(details)details.open=true;}}

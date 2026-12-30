@@ -2,7 +2,7 @@ name: video-catalog
 services:
   web:
     build: .
-    image: video-catalog:1.2
+    image: video-catalog:1.2.1
     restart: unless-stopped
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8170}:8000"
